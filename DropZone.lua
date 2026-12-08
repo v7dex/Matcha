@@ -90,89 +90,183 @@ local LOOT_CATEGORIES = {
 -- ==========================================
 local menuOpen = true
 local menuX, menuY = 20, 120
-local menuW = 250
-local rowH = 22
+local menuW = 270
+local headerH = 30
+local rowH = 24
+local footerH = 34
+
 local menuDrawings = {}
 local categoryRows = {}
 
-local function newSquare(pos, size, color, filled, transparency)
+-- Renk Paleti (Modern Koyu Tema)
+local THEME = {
+    bg = Color3.fromRGB(16, 18, 24),
+    header = Color3.fromRGB(22, 25, 34),
+    border = Color3.fromRGB(48, 54, 70),
+    accent = Color3.fromRGB(90, 145, 255),
+    rowHover = Color3.fromRGB(28, 32, 44),
+    rowActive = Color3.fromRGB(22, 28, 38),
+    btnBg = Color3.fromRGB(26, 30, 40),
+    btnHover = Color3.fromRGB(36, 42, 56),
+    textMain = Color3.fromRGB(240, 242, 248),
+    textDim = Color3.fromRGB(135, 142, 160),
+    onColor = Color3.fromRGB(75, 235, 130),
+    offColor = Color3.fromRGB(240, 85, 95),
+    warnColor = Color3.fromRGB(255, 200, 90),
+}
+
+local function newSquare(rx, ry, size, color, filled, transparency, zIndex)
     local sq = Drawing.new("Square")
-    sq.Position = pos
+    sq.Position = Vector2.new(menuX + rx, menuY + ry)
     sq.Size = size
     sq.Color = color
     sq.Filled = filled
     sq.Transparency = transparency or 1
+    sq.ZIndex = zIndex or 1
     sq.Visible = true
-    table.insert(menuDrawings, sq)
-    return sq
+    local item = { obj = sq, rx = rx, ry = ry, isBody = false }
+    table.insert(menuDrawings, item)
+    return item
 end
 
-local function newText(pos, text, color, size, center)
+local function newText(rx, ry, text, color, size, center, zIndex)
     local txt = Drawing.new("Text")
-    txt.Position = pos
+    txt.Position = Vector2.new(menuX + rx, menuY + ry)
     txt.Text = text
     txt.Color = color
-    txt.Size = size or 14
+    txt.Size = size or 13
     txt.Center = center or false
     txt.Outline = true
     txt.Transparency = 1
+    txt.ZIndex = zIndex or 5
     txt.Visible = true
-    table.insert(menuDrawings, txt)
-    return txt
+    local item = { obj = txt, rx = rx, ry = ry, isBody = false }
+    table.insert(menuDrawings, item)
+    return item
 end
 
--- Menü Başlığı (INSERT veya tıklama ile küçültülür)
-local headerBg = newSquare(Vector2.new(menuX, menuY), Vector2.new(menuW, 26), Color3.fromRGB(20, 22, 28), true, 0.9)
-local headerBorder = newSquare(Vector2.new(menuX, menuY), Vector2.new(menuW, 26), Color3.fromRGB(90, 140, 255), false, 1)
-local headerText = newText(Vector2.new(menuX + 8, menuY + 5), "ESP MENU [INS]  [-]", Color3.fromRGB(255, 255, 255), 14, false)
+-- ==========================================
+-- 1. BAŞLIK ÇUBUĞU (HEADER)
+-- ==========================================
+local headerBg = newSquare(0, 0, Vector2.new(menuW, headerH), THEME.header, true, 0.95, 2)
+local headerAccent = newSquare(0, 0, Vector2.new(menuW, 2), THEME.accent, true, 1, 3)
+local headerBorder = newSquare(0, 0, Vector2.new(menuW, headerH), THEME.border, false, 1, 4)
 
--- Menü Gövdesi
-local bodyHeight = (#CATEGORIES + 2) * rowH + 8
-local bodyBg = newSquare(Vector2.new(menuX, menuY + 26), Vector2.new(menuW, bodyHeight), Color3.fromRGB(15, 17, 22), true, 0.82)
-local bodyBorder = newSquare(Vector2.new(menuX, menuY + 26), Vector2.new(menuW, bodyHeight), Color3.fromRGB(55, 60, 75), false, 1)
+local titleText = newText(10, 8, "MENU", THEME.textMain, 14, false, 5)
+local subTitleText = newText(54, 9, "[INS]", THEME.accent, 12, false, 5)
+local collapseText = newText(menuW - 22, 7, "[-]", THEME.textDim, 14, false, 5)
+
+-- ==========================================
+-- 2. GÖVDE & KATEGORİ SATIRLARI
+-- ==========================================
+local listStartY = headerH + 4
+local bodyHeight = (#CATEGORIES * rowH) + footerH + 10
+
+local bodyBg = newSquare(0, headerH, Vector2.new(menuW, bodyHeight), THEME.bg, true, 0.90, 1)
+bodyBg.isBody = true
+local bodyBorder = newSquare(0, headerH, Vector2.new(menuW, bodyHeight), THEME.border, false, 1, 4)
+bodyBorder.isBody = true
 
 for i, cat in ipairs(CATEGORIES) do
-    local y = menuY + 28 + (i - 1) * rowH
-    local colorDot = newSquare(Vector2.new(menuX + 8, y + 5), Vector2.new(10, 10), cat.color, true, 1)
-    local nameTxt = newText(Vector2.new(menuX + 24, y + 3), cat.label, Color3.fromRGB(235, 235, 235), 13, false)
+    local ry = listStartY + (i - 1) * rowH
+
+    local rowBg = newSquare(4, ry, Vector2.new(menuW - 8, rowH - 2), THEME.rowActive, true, 0.75, 2)
+    rowBg.isBody = true
+
+    local sideBar = newSquare(4, ry, Vector2.new(3, rowH - 2), cat.color or THEME.accent, true, 1, 3)
+    sideBar.isBody = true
+
+    local keyHint = cat.keyName and ("[" .. cat.keyName .. "] ") or ""
+    local nameTxt = newText(14, ry + 4, keyHint .. cat.label, THEME.textMain, 13, false, 5)
+    nameTxt.isBody = true
+
     local statusTxt = newText(
-        Vector2.new(menuX + menuW - 38, y + 3),
-        cat.enabled and "[ON]" or "[OFF]",
-        cat.enabled and Color3.fromRGB(80, 255, 120) or Color3.fromRGB(255, 80, 80),
+        menuW - 38,
+        ry + 4,
+        cat.enabled and "ON" or "OFF",
+        cat.enabled and THEME.onColor or THEME.offColor,
         13,
-        false
+        false,
+        5
     )
+    statusTxt.isBody = true
 
     table.insert(categoryRows, {
         cat = cat,
-        y1 = y,
-        y2 = y + rowH,
-        dot = colorDot,
+        ry1 = ry,
+        ry2 = ry + rowH - 2,
+        bg = rowBg,
+        bar = sideBar,
         name = nameTxt,
         status = statusTxt,
     })
 end
 
--- En alta F8 (Önemlileri Aç/Kapat) ve Tümünü Aç/Kapat satırları
-local toggleImportantY = menuY + 28 + (#CATEGORIES) * rowH
-local toggleImportantTxt = newText(Vector2.new(menuX + menuW * 0.5, toggleImportantY + 3), "[F8] TOGGLE IMPORTANT", Color3.fromRGB(255, 210, 100), 13, true)
+-- ==========================================
+-- 3. ALT AKSİYON BUTONLARI (FOOTER)
+-- ==========================================
+local footerY = listStartY + (#CATEGORIES * rowH) + 4
+local divider = newSquare(8, footerY - 2, Vector2.new(menuW - 16, 1), THEME.border, true, 0.8, 3)
+divider.isBody = true
 
-local toggleAllY = menuY + 28 + (#CATEGORIES + 1) * rowH
-local toggleAllTxt = newText(Vector2.new(menuX + menuW * 0.5, toggleAllY + 3), "[ TOGGLE ALL ]", Color3.fromRGB(140, 190, 255), 13, true)
+local btnW = math.floor((menuW - 18) / 2)
+local btnH = 22
 
-local function refreshMenuVisibility()
-    headerText.Text = menuOpen and "ESP MENU [INS]  [-]" or "ESP MENU [INS]  [+]"
-    bodyBg.Visible = menuOpen
-    bodyBorder.Visible = menuOpen
-    toggleImportantTxt.Visible = menuOpen
-    toggleAllTxt.Visible = menuOpen
-    for _, row in ipairs(categoryRows) do
-        row.dot.Visible = menuOpen
-        row.name.Visible = menuOpen
-        row.status.Visible = menuOpen
-        row.status.Text = row.cat.enabled and "[ON]" or "[OFF]"
-        row.status.Color = row.cat.enabled and Color3.fromRGB(80, 255, 120) or Color3.fromRGB(255, 80, 80)
+local impBtnBg = newSquare(6, footerY + 3, Vector2.new(btnW, btnH), THEME.btnBg, true, 0.95, 2)
+impBtnBg.isBody = true
+local impBtnBorder = newSquare(6, footerY + 3, Vector2.new(btnW, btnH), THEME.border, false, 1, 3)
+impBtnBorder.isBody = true
+local impBtnTxt = newText(6 + btnW * 0.5, footerY + 7, "[F8] IMPORTANT", THEME.warnColor, 12, true, 5)
+impBtnTxt.isBody = true
+
+local allBtnX = 6 + btnW + 6
+local allBtnBg = newSquare(allBtnX, footerY + 3, Vector2.new(btnW, btnH), THEME.btnBg, true, 0.95, 2)
+allBtnBg.isBody = true
+local allBtnBorder = newSquare(allBtnX, footerY + 3, Vector2.new(btnW, btnH), THEME.border, false, 1, 3)
+allBtnBorder.isBody = true
+local allBtnTxt = newText(allBtnX + btnW * 0.5, footerY + 7, "TOGGLE ALL", THEME.accent, 12, true, 5)
+allBtnTxt.isBody = true
+
+-- ==========================================
+-- KONUM & GÖRÜNÜRLÜK GÜNCELLEME
+-- ==========================================
+local function updateMenuPositions()
+    for _, item in ipairs(menuDrawings) do
+        item.obj.Position = Vector2.new(menuX + item.rx, menuY + item.ry)
     end
+end
+
+local function refreshMenuState(mousePos)
+    collapseText.obj.Text = menuOpen and "[-]" or "[+]"
+
+    for _, item in ipairs(menuDrawings) do
+        if item.isBody then
+            item.obj.Visible = menuOpen
+        end
+    end
+
+    if not menuOpen then return end
+
+    local relX = mousePos and (mousePos.X - menuX) or -1
+    local relY = mousePos and (mousePos.Y - menuY) or -1
+    local insideX = relX >= 4 and relX <= (menuW - 4)
+
+    for _, row in ipairs(categoryRows) do
+        local hovered = insideX and relY >= row.ry1 and relY <= row.ry2
+        row.bg.obj.Color = hovered and THEME.rowHover or (row.cat.enabled and THEME.rowActive or THEME.bg)
+        row.bar.obj.Transparency = row.cat.enabled and 1 or 0.3
+        row.name.obj.Color = row.cat.enabled and THEME.textMain or THEME.textDim
+        row.status.obj.Text = row.cat.enabled and "ON" or "OFF"
+        row.status.obj.Color = row.cat.enabled and THEME.onColor or THEME.offColor
+    end
+
+    -- Alt buton hover efektleri
+    local inFooterY = relY >= (footerY + 3) and relY <= (footerY + 3 + btnH)
+    local hoverImp = inFooterY and relX >= 6 and relX <= (6 + btnW)
+    local hoverAll = inFooterY and relX >= allBtnX and relX <= (allBtnX + btnW)
+
+    impBtnBg.obj.Color = hoverImp and THEME.btnHover or THEME.btnBg
+    allBtnBg.obj.Color = hoverAll and THEME.btnHover or THEME.btnBg
 end
 
 local function toggleImportantCategories()
@@ -188,14 +282,15 @@ local function toggleImportantCategories()
             cat.enabled = anyOff
         end
     end
-    refreshMenuVisibility()
 end
 
 -- ==========================================
--- FARE & KLAVYE KONTROLÜ (POLLING)
+-- FARE, SÜRÜKLEME & KLAVYE KONTROLÜ
 -- ==========================================
 local wasMouseDown = false
-local keyStates = {} -- [id] = bool
+local isDragging = false
+local dragOffsetX, dragOffsetY = 0, 0
+local keyStates = {}
 
 local function checkKeyJustPressed(id, vkCode, keyEnum)
     local down = false
@@ -225,92 +320,107 @@ local function getMousePos()
     return nil
 end
 
-local function isMouseClicked()
-    local down = false
+local function isMouseDown()
     if type(ismouse1pressed) == "function" then
-        down = ismouse1pressed()
-    else
-        local ok, res = pcall(function()
-            return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-        end)
-        if ok then down = res end
+        return ismouse1pressed()
     end
-    local clicked = down and not wasMouseDown
-    wasMouseDown = down
-    return clicked
+    local ok, res = pcall(function()
+        return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+    end)
+    return ok and res or false
 end
 
 local function handleMenuInput()
+    local mPos = getMousePos()
+    local mouseDown = isMouseDown()
+    local justClicked = mouseDown and not wasMouseDown
+    wasMouseDown = mouseDown
+
+    -- Sürükleme (Drag) işlemi
+    if isDragging then
+        if mouseDown and mPos then
+            menuX = mPos.X - dragOffsetX
+            menuY = mPos.Y - dragOffsetY
+            updateMenuPositions()
+        else
+            isDragging = false
+        end
+    end
+
     -- INSERT: Menüyü gizle / göster
     if checkKeyJustPressed("INSERT", 0x2D, Enum.KeyCode.Insert) then
         menuOpen = not menuOpen
-        refreshMenuVisibility()
     end
 
-    -- F8: Sadece önemli kategorileri (F1-F7) aç / kapat
+    -- F8: Önemli kategorileri aç / kapat
     if checkKeyJustPressed("F8", 0x77, Enum.KeyCode.F8) then
         toggleImportantCategories()
     end
 
-    -- F1 - F7: Önemli kategorilerin tekli kısayolları
+    -- Tekli kısayol tuşları
     for _, cat in ipairs(CATEGORIES) do
         if cat.vk and checkKeyJustPressed(cat.id, cat.vk, cat.keyCode) then
             cat.enabled = not cat.enabled
-            refreshMenuVisibility()
         end
     end
 
-    -- Fare ile tıklama kontrolleri
-    if isMouseClicked() then
-        local mPos = getMousePos()
-        if not mPos then return end
+    -- Fare tıklamaları
+    if justClicked and mPos then
+        local relX = mPos.X - menuX
+        local relY = mPos.Y - menuY
 
-        if mPos.X >= menuX and mPos.X <= menuX + menuW and mPos.Y >= menuY and mPos.Y <= menuY + 26 then
-            menuOpen = not menuOpen
-            refreshMenuVisibility()
+        -- Başlık çubuğu kontrolü
+        if relX >= 0 and relX <= menuW and relY >= 0 and relY <= headerH then
+            if relX >= menuW - 32 then
+                menuOpen = not menuOpen
+            else
+                isDragging = true
+                dragOffsetX = relX
+                dragOffsetY = relY
+            end
+            refreshMenuState(mPos)
             return
         end
 
-        if not menuOpen then return end
-
-        if mPos.X >= menuX and mPos.X <= menuX + menuW then
+        if menuOpen and relX >= 0 and relX <= menuW then
+            -- Kategori satırı tıklaması
             for _, row in ipairs(categoryRows) do
-                if mPos.Y >= row.y1 and mPos.Y <= row.y2 then
+                if relY >= row.ry1 and relY <= row.ry2 then
                     row.cat.enabled = not row.cat.enabled
-                    refreshMenuVisibility()
+                    refreshMenuState(mPos)
                     return
                 end
             end
 
-            if mPos.Y >= toggleImportantY and mPos.Y <= toggleImportantY + rowH then
-                toggleImportantCategories()
-                return
-            end
-
-            if mPos.Y >= toggleAllY and mPos.Y <= toggleAllY + rowH then
-                local anyOff = false
-                for _, cat in ipairs(CATEGORIES) do
-                    if not cat.enabled then anyOff = true break end
+            -- Alt buton tıklamaları
+            if relY >= (footerY + 3) and relY <= (footerY + 3 + btnH) then
+                if relX >= 6 and relX <= (6 + btnW) then
+                    toggleImportantCategories()
+                elseif relX >= allBtnX and relX <= (allBtnX + btnW) then
+                    local anyOff = false
+                    for _, cat in ipairs(CATEGORIES) do
+                        if not cat.enabled then anyOff = true break end
+                    end
+                    for _, cat in ipairs(CATEGORIES) do
+                        cat.enabled = anyOff
+                    end
                 end
-                for _, cat in ipairs(CATEGORIES) do
-                    cat.enabled = anyOff
-                end
-                refreshMenuVisibility()
-                return
             end
         end
     end
+
+    refreshMenuState(mPos)
 end
 
--- ==========================================
--- ESP ÇİZİM MOTORU
--- ==========================================
-local visuals = {} -- [Instance] = { box = Square, label = Text }
+-- ESP
+
+local visuals = {} -- [Instance] = { label = Text, pos = Vector3, isVehicle = bool }
+local lastScanAt = 0
+local SCAN_INTERVAL = 0.20 -- Klasör taraması saniyede 5 kez yapılır (döngüyü yormaz)
 
 local function worldToScreen(pos)
     if type(WorldToScreen) == "function" then
-        local screenPos, onScreen = WorldToScreen(pos)
-        return screenPos, onScreen
+        return WorldToScreen(pos)
     elseif Camera and Camera.WorldToViewportPoint then
         local screenPos, onScreen = Camera:WorldToViewportPoint(pos)
         return Vector2.new(screenPos.X, screenPos.Y), (onScreen and screenPos.Z > 0)
@@ -318,154 +428,144 @@ local function worldToScreen(pos)
     return nil, false
 end
 
-local function getBounds(target)
-    local minX, minY, minZ = math.huge, math.huge, math.huge
-    local maxX, maxY, maxZ = -math.huge, -math.huge, -math.huge
-    local hasPart = false
-
-    local function expandBounds(part)
-        hasPart = true
-        local p = part.Position
-        local half = part.Size * 0.5
-        minX = math.min(minX, p.X - half.X)
-        minY = math.min(minY, p.Y - half.Y)
-        minZ = math.min(minZ, p.Z - half.Z)
-        maxX = math.max(maxX, p.X + half.X)
-        maxY = math.max(maxY, p.Y + half.Y)
-        maxZ = math.max(maxZ, p.Z + half.Z)
-    end
-
+-- Sadece ilk tespitte 1 kez çağrılır (Matcha uyumlu Position ortalaması)
+local function computeCenterPos(target)
     if target:IsA("BasePart") then
-        expandBounds(target)
+        return target.Position
     end
+
+    local sumX, sumY, sumZ = 0, 0, 0
+    local count = 0
 
     for _, part in ipairs(target:GetDescendants()) do
         if part:IsA("BasePart") then
-            expandBounds(part)
+            local p = part.Position
+            sumX = sumX + p.X
+            sumY = sumY + p.Y
+            sumZ = sumZ + p.Z
+            count = count + 1
         end
     end
 
-    if not hasPart then return nil end
-
-    return {
-        Vector3.new(minX, minY, minZ),
-        Vector3.new(maxX, minY, minZ),
-        Vector3.new(minX, maxY, minZ),
-        Vector3.new(maxX, maxY, minZ),
-        Vector3.new(minX, minY, maxZ),
-        Vector3.new(maxX, minY, maxZ),
-        Vector3.new(minX, maxY, maxZ),
-        Vector3.new(maxX, maxY, maxZ),
-    }
+    if count == 0 then return nil end
+    return Vector3.new(sumX / count, sumY / count, sumZ / count)
 end
 
-local function getOrCreateVisuals(target, color)
-    if not visuals[target] then
-        local sq = Drawing.new("Square")
-        sq.Visible = false
-        sq.Color = color
-        sq.Thickness = 2
-        sq.Filled = false
-        sq.Transparency = 1
+local function createText(name, color)
+    local txt = Drawing.new("Text")
+    txt.Visible = false
+    txt.Text = name
+    txt.Color = color
+    txt.Size = 13
+    txt.Center = true
+    txt.Outline = false -- Dış karartma kapalı (5x daha hafif çizim)
+    txt.Transparency = 1
+    return txt
+end
 
-        local txt = Drawing.new("Text")
-        txt.Visible = false
-        txt.Text = target.Name
-        txt.Color = color
-        txt.Size = 14
-        txt.Center = true
-        txt.Outline = true
-        txt.Transparency = 1
-
-        visuals[target] = { box = sq, label = txt }
+local function removeVisual(target)
+    local v = visuals[target]
+    if v then
+        v.label.Visible = false
+        v.label:Remove()
+        visuals[target] = nil
     end
-    return visuals[target]
 end
 
-local function updateTargetVisual(target, color, activeSet)
-    activeSet[target] = true
-    local v = getOrCreateVisuals(target, color)
-    local corners = getBounds(target)
+-- Klasör tarama katmanı (yavaş periyot - FPS düşürmez)
+local function scanWorld()
+    local activeSet = {}
 
-    if corners then
-        local minX, minY = math.huge, math.huge
-        local maxX, maxY = -math.huge, -math.huge
-        local visibleCount = 0
-
-        for _, corner in ipairs(corners) do
-            local screenPos, onScreen = worldToScreen(corner)
-            if screenPos and onScreen then
-                visibleCount = visibleCount + 1
-                minX = math.min(minX, screenPos.X)
-                minY = math.min(minY, screenPos.Y)
-                maxX = math.max(maxX, screenPos.X)
-                maxY = math.max(maxY, screenPos.Y)
-            end
-        end
-
-        if visibleCount > 0 then
-            local width = maxX - minX
-            local height = maxY - minY
-
-            v.box.Position = Vector2.new(minX, minY)
-            v.box.Size = Vector2.new(width, height)
-            v.box.Visible = true
-
-            v.label.Position = Vector2.new(minX + (width * 0.5), minY - 16)
-            v.label.Visible = true
-            return
-        end
-    end
-
-    v.box.Visible = false
-    v.label.Visible = false
-end
-
-print("Loot & Vehicle ESP + Hotkeys (F1-F8) loaded!")
-
-while true do
-    handleMenuInput()
-
-    Camera = workspace.CurrentCamera
-    local activeTargets = {}
-
-    -- 1. Loot Taraması (workspace.Loot)
     local lootFolder = workspace:FindFirstChild("Loot")
     if lootFolder then
         for _, item in ipairs(lootFolder:GetChildren()) do
             if item:IsA("Model") or item:IsA("BasePart") then
                 local catId = LOOT_CATEGORIES[item.Name]
-                if catId then
-                    local cat = CATEGORY_MAP[catId]
-                    if cat and cat.enabled then
-                        updateTargetVisual(item, cat.color, activeTargets)
+                local cat = catId and CATEGORY_MAP[catId]
+                if cat and cat.enabled then
+                    activeSet[item] = true
+                    local v = visuals[item]
+                    if not v then
+                        local pos = computeCenterPos(item)
+                        if pos then
+                            visuals[item] = {
+                                label = createText(item.Name, cat.color),
+                                pos = pos,
+                                isVehicle = false,
+                            }
+                        end
+                    else
+                        v.label.Color = cat.color
                     end
                 end
             end
         end
     end
 
-    -- 2. Araç Taraması (workspace.Vehicles)
     local vehCat = CATEGORY_MAP["Vehicles"]
     if vehCat and vehCat.enabled then
         local vehiclesFolder = workspace:FindFirstChild("Vehicles")
         if vehiclesFolder then
             for _, veh in ipairs(vehiclesFolder:GetChildren()) do
                 if veh:IsA("Model") or veh:IsA("BasePart") then
-                    updateTargetVisual(veh, vehCat.color, activeTargets)
+                    activeSet[veh] = true
+                    local v = visuals[veh]
+                    if not v then
+                        local pos = computeCenterPos(veh)
+                        if pos then
+                            visuals[veh] = {
+                                label = createText(veh.Name, vehCat.color),
+                                pos = pos,
+                                isVehicle = true,
+                            }
+                        end
+                    else
+                        v.label.Color = vehCat.color
+                    end
                 end
             end
         end
     end
 
-    -- Kapatılan kategorilerin veya yerden alınan öğelerin çizimlerini temizle
+    for target in pairs(visuals) do
+        if not activeSet[target] or not target.Parent then
+            removeVisual(target)
+        end
+    end
+end
+
+print("Smooth Outlineless Text ESP loaded!")
+
+while true do
+    handleMenuInput()
+
+    local now = os.clock()
+    if (now - lastScanAt) >= SCAN_INTERVAL then
+        lastScanAt = now
+        scanWorld()
+    end
+
+    Camera = workspace.CurrentCamera
+
+    -- Ana döngü: Sadece önbellekteki Vector3 noktalarını ekrana basar (sıfır tarama yükü)
     for target, v in pairs(visuals) do
-        if not activeTargets[target] or not target.Parent then
-            v.box.Visible = false
-            v.box:Remove()
-            v.label.Visible = false
-            v.label:Remove()
-            visuals[target] = nil
+        if not target.Parent then
+            removeVisual(target)
+        else
+            if v.isVehicle then
+                local newPos = computeCenterPos(target)
+                if newPos then v.pos = newPos end
+            end
+
+            local screenPos, onScreen = worldToScreen(v.pos)
+            if screenPos and onScreen then
+                v.label.Position = Vector2.new(screenPos.X, screenPos.Y)
+                if not v.label.Visible then
+                    v.label.Visible = true
+                end
+            elseif v.label.Visible then
+                v.label.Visible = false
+            end
         end
     end
 
