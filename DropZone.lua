@@ -54,9 +54,9 @@ local LOOT_CATEGORIES = {
     ["Scope6x"] = "Scope", ["Scope8x"] = "Scope",
 
     -- Zırh, Kask, Çanta & Ghillie
-    ["Helmet1"] = "Gear", ["Helmet2"] = "Gear", ["Helmet3"] = "Gear",
-    ["Vest1"] = "Gear", ["Vest2"] = "Gear", ["Vest3"] = "Gear",
-    ["Backpack1"] = "Gear", ["Backpack2"] = "Gear", ["Backpack3"] = "Gear",
+    ["Helmet3"] = "Gear",
+    ["Vest3"] = "Gear",
+    ["Backpack3"] = "Gear",
     ["Ghillie"] = "Gear",
 
     -- Sağlık & Enerji
